@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">双屏联动</string>
+    <string name="mode_host">作为主屏</string>
+    <string name="mode_display">作为扩展屏</string>
+    <string name="host_desc">将本机画面发送到另一台手机，作为主显示器使用</string>
+    <string name="display_desc">接收另一台手机的画面，作为扩展显示器使用</string>
+    <string name="start_host">开始投屏</string>
+    <string name="stop_host">停止投屏</string>
+    <string name="start_display">开始接收</string>
+    <string name="stop_display">断开</string>
+    <string name="connecting">连接中…</string>
+    <string name="connected">已连接</string>
+    <string name="disconnected">已断开</string>
+    <string name="waiting">等待连接…</string>
+    <string name="host_ip">主机 IP</string>
+    <string name="connect">连接</string>
+    <string name="dual_hint">两台手机合体使用\n一台做主屏，一台做扩展屏</string>
+    <string name="rotate_lock">锁定横屏</string>
+    <string name="rotate_unlock">解锁旋转</string>
+    <string name="left_screen">主屏幕</string>
+    <string name="right_screen">扩展屏幕</string>
+</resources>

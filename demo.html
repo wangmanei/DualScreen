@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双屏联动 - 两台手机合体演示</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0D0D1A;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: 'Segoe UI', Roboto, sans-serif;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.phone-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.phone-pair .connector {
+  width: 36px; height: 4px;
+  background: linear-gradient(90deg, #1A237E, #00E5FF);
+  border-radius: 2px;
+  flex-shrink: 0;
+  position: relative;
+}
+.phone-pair .connector::after {
+  content: 'WiFi Direct';
+  position: absolute; top: -16px; left: 50%;
+  transform: translateX(-50%);
+  color: rgba(0,229,255,0.3); font-size: 8px;
+  white-space: nowrap;
+  letter-spacing: 0.5px;
+}
+
+.phone {
+  width: 300px; height: 580px;
+  background: #0D0D1A;
+  border-radius: 32px;
+  border: 2px solid #2A2A44;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  transition: all 0.4s;
+}
+.phone.host { border-color: #1A237E; }
+.phone.display { border-color: #283593; }
+.phone.landscape { width: 520px; height: 290px; }
+
+.notch { height: 22px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 8px; color: #555; }
+.content { flex: 1; display: flex; flex-direction: column; padding: 8px 12px 10px; gap: 6px; overflow: hidden; }
+
+.header { display: flex; justify-content: space-between; align-items: flex-start; }
+.header-left .title { color: #fff; font-size: 16px; font-weight: 700; }
+.header-left .sub { color: #888; font-size: 10px; margin-top: 1px; }
+
+.rotate-icon {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(255,255,255,0.06); border: none;
+  color: #fff; font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.rotate-icon.active { background: #1A237E; }
+
+/* Mode chips */
+.chip-row { display: flex; gap: 4px; }
+.chip {
+  padding: 3px 10px; border-radius: 12px; font-size: 9px;
+  background: #2D2D44; color: #888;
+  border: 1px solid transparent; cursor: pointer;
+  user-select: none; transition: all 0.2s;
+}
+.chip.active { background: #1A237E; color: #fff; border-color: #1A237E; }
+
+.side-badge { font-size: 9px; color: #00E5FF; text-align: center; background: rgba(0,229,255,0.06); padding: 3px; border-radius: 3px; letter-spacing: 0.5px; }
+
+/* Info area */
+.info-area {
+  flex: 1; background: #1A1A2E; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; text-align: center;
+  padding: 12px; min-height: 80px;
+}
+.info-area .icon { font-size: 28px; }
+.info-area .text { color: rgba(255,255,255,0.4); font-size: 11px; line-height: 1.5; }
+.info-area .ip { color: #00E5FF; font-size: 16px; font-weight: 700; }
+.info-area .peer { color: #4CAF50; font-size: 10px; margin-top: 2px; }
+
+/* Video area */
+.video-area {
+  flex: 1; background: #000; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.video-area .placeholder { text-align: center; z-index: 1; }
+.video-area .placeholder .dot {
+  display: inline-block; width: 7px; height: 7px;
+  border-radius: 50%; margin-right: 4px;
+}
+.video-area .placeholder .dot.orange { background: #FF9800; animation: pulse 1.2s infinite; }
+.video-area .placeholder .dot.green { background: #4CAF50; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.video-area .placeholder .hint { color: rgba(255,255,255,0.15); font-size: 9px; margin-top: 3px; }
+
+.stream-overlay {
+  position: absolute; top:0; left:0; right:0; bottom:0;
+  background: linear-gradient(135deg,#0d0d1a 0%,#1a1a2e 50%,#1a237e 100%);
+  display: none; align-items: center; justify-content: center;
+  flex-direction: column;
+}
+.stream-overlay.show { display: flex; }
+.stream-overlay .scanline {
+  position: absolute; top:0; left:0; right:0; height:2px;
+  background: rgba(0,229,255,0.2);
+  animation: scan 2s linear infinite;
+}
+@keyframes scan { 0%{top:0} 100%{top:100%} }
+.stream-overlay .big-text { color:#fff; font-size:18px; font-weight:300; letter-spacing:3px; opacity:0.5; }
+.stream-overlay .sub-text { color:rgba(255,255,255,0.12); font-size:9px; margin-top:6px; }
+
+.action-btn {
+  width:100%; height:40px; border-radius:20px; border:none;
+  font-size:12px; font-weight:600; cursor:pointer; transition:all 0.3s;
+}
+.action-btn.start { background:#1A237E; color:#fff; }
+.action-btn.stop { background:#F44336; color:#fff; }
+
+/* Control bar (display) */
+.control-row {
+  display:flex; align-items:center; gap:4px;
+}
+.control-row input {
+  flex:1; height:34px; border-radius:17px; background:#1A1A2E;
+  border:1px solid rgba(255,255,255,0.08); color:#fff;
+  padding:0 10px; font-size:11px; outline:none;
+}
+.control-row input::placeholder { color:rgba(255,255,255,0.2); }
+.control-row .cbtn {
+  height:34px; padding:0 14px; border-radius:17px; border:none;
+  font-size:11px; font-weight:600; cursor:pointer;
+  background:#1A237E; color:#fff; white-space:nowrap; transition:all 0.3s;
+}
+.control-row .cbtn.connected { background:#F44336; }
+.control-row .cbtn:disabled { opacity:0.5; cursor:not-allowed; }
+
+/* Controls */
+.controls {
+  display:flex; gap:10px; flex-wrap:wrap; justify-content:center;
+  margin-top:4px;
+}
+.controls button {
+  padding:5px 14px; border-radius:14px;
+  border:1px solid #333; background:#1A1A2E;
+  color:#aaa; font-size:11px; cursor:pointer;
+  transition:all 0.2s;
+}
+.controls button:hover { border-color:#666; color:#fff; }
+.controls button.active { background:#1A237E; border-color:#1A237E; color:#fff; }
+
+.status-line {
+  color:rgba(255,255,255,0.12); font-size:10px;
+  text-align:center; margin-top:2px;
+}
+
+.toast {
+  position:fixed; bottom:30px; left:50%;
+  transform:translateX(-50%) translateY(20px);
+  background:#1A1A2E; color:#fff; padding:7px 18px;
+  border-radius:18px; font-size:12px; border:1px solid #333;
+  opacity:0; transition:all 0.3s; pointer-events:none; z-index:100;
+}
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="phone-pair" id="phonePair">
+  <!-- HOST -->
+  <div class="phone host" id="hostPhone">
+    <div class="notch"><span>9:41</span><span>🔋 92%</span></div>
+    <div class="content">
+      <div class="header">
+        <div class="header-left">
+          <div class="title">主屏</div>
+          <div class="sub" id="hostStatus">● 未连接</div>
+        </div>
+        <button class="rotate-icon" id="hostRotateBtn" onclick="toggleHostRotate()">↻</button>
+      </div>
+      <div class="chip-row">
+        <span class="chip active" id="hostWfdChip" onclick="setHostMode('wfd')">WiFi Direct</span>
+        <span class="chip" id="hostLanChip" onclick="setHostMode('lan')">局域网</span>
+      </div>
+      <div class="side-badge">📡 主屏幕 (画面发送端)</div>
+      <div class="info-area" id="hostInfo">
+        <div class="icon" id="hostIcon">📶</div>
+        <div class="text" id="hostInfoText">点击下方按钮<br>开启 WiFi Direct 直连</div>
+        <div class="ip" id="hostIp">IP: 192.168.49.1</div>
+      </div>
+      <button class="action-btn start" id="hostBtn" onclick="toggleHost()">开启直连 · 等待连接</button>
+    </div>
+  </div>
+
+  <div class="connector"></div>
+
+  <!-- DISPLAY -->
+  <div class="phone display" id="displayPhone">
+    <div class="notch"><span>9:41</span><span>🔋 78%</span></div>
+    <div class="content" style="padding-bottom:8px">
+      <div class="header">
+        <div class="header-left">
+          <div class="title">扩展屏</div>
+          <div class="sub" id="displayStatus">● 未连接</div>
+        </div>
+        <button class="rotate-icon" id="displayRotateBtn" onclick="toggleDisplayRotate()">↻</button>
+      </div>
+      <div class="chip-row">
+        <span class="chip active" id="dispWfdChip" onclick="setDisplayMode('wfd')">WiFi Direct</span>
+        <span class="chip" id="dispLanChip" onclick="setDisplayMode('lan')">局域网</span>
+      </div>
+      <div class="video-area" id="videoArea">
+        <div class="placeholder" id="placeholder">
+          <span class="dot orange"></span>等待连接...
+          <div class="hint">搜索附近设备或输入 IP</div>
+        </div>
+        <div class="stream-overlay" id="streamOverlay">
+          <div class="scanline"></div>
+          <div class="big-text">DUAL SCREEN</div>
+          <div class="sub-text">WiFi Direct · 实时画面</div>
+        </div>
+      </div>
+      <div class="control-row">
+        <input type="text" id="ipInput" placeholder="主机 IP" value="192.168.49.1">
+        <button class="cbtn" id="connectBtn" onclick="toggleDisplay()">搜索设备</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="toggleHostRotate()">🔄 主屏旋转</button>
+  <button onclick="toggleDisplayRotate()">🔄 扩展屏旋转</button>
+  <button onclick="setHostMode('wfd'); setDisplayMode('wfd')">📶 WiFi Direct</button>
+  <button onclick="resetAll()">↺ 重置</button>
+</div>
+
+<div class="status-line" id="statusLine">📱 主屏 ⟷ 扩展屏 · 无需 WiFi 路由器</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let hostOn = false, displayOn = false;
+let hostLand = false, dispLand = false;
+let hostMode = 'wfd', dispMode = 'wfd';
+
+function setHostMode(mode) {
+  hostMode = mode;
+  document.getElementById('hostWfdChip').className = 'chip' + (mode === 'wfd' ? ' active' : '');
+  document.getElementById('hostLanChip').className = 'chip' + (mode === 'lan' ? ' active' : '');
+
+  const icon = document.getElementById('hostIcon');
+  const text = document.getElementById('hostInfoText');
+  const ip = document.getElementById('hostIp');
+  const btn = document.getElementById('hostBtn');
+
+  if (mode === 'wfd') {
+    icon.textContent = '📶';
+    text.textContent = 'WiFi Direct 直连模式\n无需路由器，随时随地使用';
+    ip.style.display = 'block';
+    ip.textContent = 'IP: 192.168.49.1';
+    btn.textContent = hostOn ? '停止投屏' : '开启直连 · 等待连接';
+    showToast('主屏: WiFi Direct 模式');
+  } else {
+    icon.textContent = '📡';
+    text.textContent = '局域网模式\n两台手机需连同一 WiFi';
+    ip.style.display = 'block';
+    btn.textContent = hostOn ? '停止投屏' : '开始投屏';
+    showToast('主屏: 局域网模式');
+  }
+}
+
+function setDisplayMode(mode) {
+  dispMode = mode;
+  document.getElementById('dispWfdChip').className = 'chip' + (mode === 'wfd' ? ' active' : '');
+  document.getElementById('dispLanChip').className = 'chip' + (mode === 'lan' ? ' active' : '');
+  document.getElementById('ipInput').style.display = mode === 'lan' ? 'block' : 'block';
+
+  if (mode === 'wfd') {
+    document.getElementById('connectBtn').textContent = displayOn ? '断开' : '搜索设备';
+    if (!displayOn) document.getElementById('ipInput').value = '192.168.49.1';
+    showToast('扩展屏: WiFi Direct 模式');
+  } else {
+    document.getElementById('connectBtn').textContent = displayOn ? '断开' : '连接';
+    showToast('扩展屏: 局域网模式');
+  }
+}
+
+function toggleHost() {
+  hostOn = !hostOn;
+  const btn = document.getElementById('hostBtn');
+  const status = document.getElementById('hostStatus');
+  const text = document.getElementById('hostInfoText');
+
+  if (hostOn) {
+    btn.textContent = '停止投屏'; btn.className = 'action-btn stop';
+    status.innerHTML = '● <span style="color:#4CAF50">投屏中...</span>';
+    text.textContent = '等待扩展屏连接...';
+    document.getElementById('statusLine').textContent = '📡 主屏已开始广播';
+    showToast('主屏: 开始投屏');
+    autoConnectDisplay();
+  } else {
+    btn.textContent = hostMode === 'wfd' ? '开启直连 · 等待连接' : '开始投屏';
+    btn.className = 'action-btn start';
+    status.innerHTML = '● 未连接';
+    text.textContent = hostMode === 'wfd' ? 'WiFi Direct 直连模式\n无需路由器，随时随地使用' : '局域网模式\n两台手机需连同一 WiFi';
+    document.getElementById('statusLine').textContent = '📱 主屏 ⟷ 扩展屏 · 无需 WiFi 路由器';
+    if (displayOn) toggleDisplay();
+    showToast('已停止投屏');
+  }
+}
+
+function autoConnectDisplay() {
+  setTimeout(() => {
+    if (!displayOn && hostOn) {
+      document.getElementById('connectBtn').click();
+    }
+  }, 800);
+}
+
+function toggleDisplay() {
+  if (displayOn) {
+    displayOn = false;
+    document.getElementById('connectBtn').textContent = dispMode === 'wfd' ? '搜索设备' : '连接';
+    document.getElementById('connectBtn').className = 'cbtn';
+    document.getElementById('streamOverlay').classList.remove('show');
+    document.getElementById('placeholder').style.display = 'block';
+    document.getElementById('placeholder').innerHTML = '<span class="dot orange"></span>等待连接...<div class="hint">搜索附近设备或输入 IP</div>';
+    document.getElementById('displayStatus').innerHTML = '● 未连接';
+    document.getElementById('statusLine').textContent = '📱 已断开连接';
+    showToast('已断开');
+    return;
+  }
+
+  const btn = document.getElementById('connectBtn');
+  btn.disabled = true;
+  btn.textContent = '连接中...';
+  document.getElementById('placeholder').innerHTML = '<span class="dot orange"></span>正在连接...<div class="hint">等待主机响应</div>';
+  document.getElementById('displayStatus').innerHTML = '● <span style="color:#FF9800">连接中</span>';
+
+  if (!hostOn) toggleHost();
+
+  setTimeout(() => {
+    displayOn = true;
+    btn.disabled = false;
+    btn.textContent = '断开';
+    btn.className = 'cbtn connected';
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('streamOverlay').classList.add('show');
+    document.getElementById('displayStatus').innerHTML = '● <span style="color:#4CAF50">已连接 ✓</span>';
+    document.getElementById('statusLine').textContent = '✅ 双屏联动已建立！主屏 ⟷ 扩展屏';
+    showToast('✅ 双屏联动已建立！');
+  }, 1500);
+}
+
+function toggleHostRotate() {
+  hostLand = !hostLand;
+  document.getElementById('hostPhone').classList.toggle('landscape', hostLand);
+  document.getElementById('hostRotateBtn').classList.toggle('active', hostLand);
+  showToast('主屏: ' + (hostLand ? '横屏' : '竖屏'));
+}
+
+function toggleDisplayRotate() {
+  dispLand = !dispLand;
+  document.getElementById('displayPhone').classList.toggle('landscape', dispLand);
+  document.getElementById('displayRotateBtn').classList.toggle('active', dispLand);
+  showToast('扩展屏: ' + (dispLand ? '横屏' : '竖屏'));
+}
+
+document.getElementById('ipInput').addEventListener('input', function() {
+  document.getElementById('hostIp').textContent = 'IP: ' + this.value;
+});
+
+function resetAll() {
+  if (hostOn) toggleHost();
+  if (displayOn) toggleDisplay();
+  document.getElementById('hostPhone').classList.remove('landscape');
+  document.getElementById('displayPhone').classList.remove('landscape');
+  document.getElementById('hostRotateBtn').classList.remove('active');
+  document.getElementById('displayRotateBtn').classList.remove('active');
+  hostLand = false; dispLand = false;
+  setHostMode('wfd'); setDisplayMode('wfd');
+  document.getElementById('ipInput').value = '192.168.49.1';
+  showToast('已重置');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timeout);
+  t._timeout = setTimeout(() => t.classList.remove('show'), 1800);
+}
+</script>
+</body>
+</html>
